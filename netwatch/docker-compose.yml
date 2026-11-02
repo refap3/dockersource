@@ -13,6 +13,7 @@ services:
       - seccomp:unconfined
     environment:
       - TZ=${TZ:-Europe/Vienna}
+      - LINK_SECRET=${LINK_SECRET:-}
     volumes:
       - /etc/localtime:/etc/localtime:ro
       - /etc/hostname:/etc/host_hostname:ro

@@ -1,5 +1,5 @@
 from pathlib import Path
-from sqlalchemy import create_engine
+from sqlalchemy import create_engine, text
 from sqlalchemy.orm import sessionmaker, DeclarativeBase
 
 DB_PATH = Path("/app/data/netwatch.db")
@@ -17,24 +17,35 @@ class Base(DeclarativeBase):
     pass
 
 
+# Columns added to `devices` after a given release → (name, SQL type + default).
+# Applied idempotently via PRAGMA so existing databases upgrade in place.
+_DEVICE_MIGRATIONS = [
+    ("known_ips", "TEXT DEFAULT '[]'"),
+    ("note", "TEXT DEFAULT ''"),
+    ("user_id", "INTEGER"),
+    ("protected", "BOOLEAN DEFAULT 0"),
+    ("blocked", "BOOLEAN DEFAULT 0"),
+    ("block_reason", "TEXT DEFAULT ''"),
+    ("hw_guess", "TEXT DEFAULT ''"),
+    ("os_guess", "TEXT DEFAULT ''"),
+    ("fp_confidence", "INTEGER DEFAULT 0"),
+    ("dhcp_fingerprint", "TEXT DEFAULT ''"),
+]
+
+
 def init_db():
-    from app.models import Device, Event  # noqa: F401 — registers models
+    # Import all models so their tables register on Base.metadata.
+    from app.models import (  # noqa: F401
+        Device, Event, User, Schedule, ScheduleTarget, Override, Session,
+    )
     Base.metadata.create_all(bind=engine)
-    # Lightweight migrations for columns added after initial release
+
     with engine.connect() as conn:
-        existing = [row[1] for row in conn.execute(
-            __import__('sqlalchemy').text("PRAGMA table_info(devices)")
-        )]
-        if "known_ips" not in existing:
-            conn.execute(__import__('sqlalchemy').text(
-                "ALTER TABLE devices ADD COLUMN known_ips TEXT DEFAULT '[]'"
-            ))
-            conn.commit()
-        if "note" not in existing:
-            conn.execute(__import__('sqlalchemy').text(
-                "ALTER TABLE devices ADD COLUMN note TEXT DEFAULT ''"
-            ))
-            conn.commit()
+        existing = [row[1] for row in conn.execute(text("PRAGMA table_info(devices)"))]
+        for col, ddl in _DEVICE_MIGRATIONS:
+            if col not in existing:
+                conn.execute(text(f"ALTER TABLE devices ADD COLUMN {col} {ddl}"))
+                conn.commit()
 
 
 def get_db():

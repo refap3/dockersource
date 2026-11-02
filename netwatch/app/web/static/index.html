@@ -10,9 +10,13 @@
 
 <header>
   <h1>netwatch</h1>
-  <span class="subtitle">home network monitor</span>
+  <span class="subtitle">home network guardian</span>
   <div class="tabs">
-    <button class="tab-btn active" data-tab="devices">Devices</button>
+    <button class="tab-btn active" data-tab="dashboard">Dashboard</button>
+    <button class="tab-btn" data-tab="devices">Devices</button>
+    <button class="tab-btn" data-tab="users">Users</button>
+    <button class="tab-btn" data-tab="schedules">Schedules</button>
+    <button class="tab-btn" data-tab="timeline">Timeline</button>
     <button class="tab-btn" data-tab="events">Events</button>
   </div>
 </header>
@@ -31,8 +35,14 @@
 
 <main>
 
+  <!-- Dashboard panel -->
+  <div class="tab-panel active" id="panel-dashboard">
+    <div id="summary-banner" class="banner" style="display:none"></div>
+    <div class="cards" id="summary-cards"></div>
+  </div>
+
   <!-- Devices panel -->
-  <div class="tab-panel active" id="panel-devices">
+  <div class="tab-panel" id="panel-devices">
     <table>
       <thead>
         <tr>
@@ -41,17 +51,52 @@
           <th data-col="mac">MAC</th>
           <th data-col="ip">IP</th>
           <th data-col="vendor">Vendor</th>
+          <th data-col="hw_guess">HW / OS</th>
           <th data-col="category">Category</th>
+          <th data-col="user_id">User</th>
+          <th data-col="blocked">Access</th>
           <th data-col="note">Note</th>
-          <th data-col="first_seen">First Seen</th>
           <th data-col="last_seen">Last Seen</th>
           <th data-col="notify_online">Alerts</th>
         </tr>
       </thead>
       <tbody id="devices-tbody">
-        <tr><td colspan="10" class="empty">Loading…</td></tr>
+        <tr><td colspan="12" class="empty">Loading…</td></tr>
       </tbody>
     </table>
+  </div>
+
+  <!-- Users panel -->
+  <div class="tab-panel" id="panel-users">
+    <div class="toolbar-inline">
+      <input id="new-user-name" class="filter-input" placeholder="New user name…">
+      <input id="new-user-color" type="color" value="#7dd3fc" title="Colour">
+      <input id="new-user-email" class="filter-input" placeholder="email (optional)">
+      <button class="btn btn-primary btn-sm" id="add-user-btn">Add user</button>
+    </div>
+    <div class="cards" id="users-cards"></div>
+  </div>
+
+  <!-- Schedules panel -->
+  <div class="tab-panel" id="panel-schedules">
+    <div class="sched-form" id="sched-form"></div>
+    <div id="schedules-list"></div>
+  </div>
+
+  <!-- Timeline panel -->
+  <div class="tab-panel" id="panel-timeline">
+    <div class="toolbar-inline">
+      <label>Window:
+        <select id="tl-hours" class="cat-select">
+          <option value="24">24 h</option>
+          <option value="48" selected>48 h</option>
+          <option value="168">7 days</option>
+        </select>
+      </label>
+      <label><input type="checkbox" id="tl-by-user"> group by user</label>
+      <span class="legend"><span class="sw sw-online"></span>online <span class="sw sw-blocked"></span>blocked</span>
+    </div>
+    <div id="timeline-wrap"></div>
   </div>
 
   <!-- Events panel -->
@@ -63,6 +108,8 @@
         <option value="came_online">came online</option>
         <option value="went_offline">went offline</option>
         <option value="ip_changed">ip changed</option>
+        <option value="blocked">blocked</option>
+        <option value="unblocked">unblocked</option>
       </select>
       <input id="ev-filter-mac" class="filter-input" type="text" placeholder="Filter by MAC…" spellcheck="false" />
       <button class="btn btn-sm" id="ev-filter-clear">Clear</button>

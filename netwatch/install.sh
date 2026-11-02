@@ -63,6 +63,20 @@ fi
 
 echo "config.yml is present."
 
+# ── .env with a generated HMAC key for unblock links ────────────────────────────
+if [[ ! -f .env ]]; then
+    if command -v openssl &>/dev/null; then
+        SECRET="$(openssl rand -hex 32)"
+    else
+        SECRET="$(head -c 32 /dev/urandom | od -An -tx1 | tr -d ' \n')"
+    fi
+    {
+        echo "TZ=Europe/Vienna"
+        echo "LINK_SECRET=$SECRET"
+    } > .env
+    echo "Generated .env with a random LINK_SECRET (used to sign unblock links)."
+fi
+
 # ── Start ──────────────────────────────────────────────────────────────────────
 echo "Building and starting netwatch ..."
 type dcud &>/dev/null 2>&1 || dcud() { docker compose up -d --build; }

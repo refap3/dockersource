@@ -1,3 +1,4 @@
+import os
 import yaml
 from pathlib import Path
 from typing import Any
@@ -10,6 +11,13 @@ def _load() -> dict:
         raise RuntimeError(f"Config file not found: {CONFIG_PATH}")
     with open(CONFIG_PATH) as f:
         return yaml.safe_load(f)
+
+
+def _expand(value: Any) -> Any:
+    """Expand ${ENV_VAR} references in a string value from the environment."""
+    if isinstance(value, str):
+        return os.path.expandvars(value)
+    return value
 
 
 class _Section:
@@ -40,6 +48,20 @@ class Config:
         self.alarm_known_offline: bool = bool(a.get("known_device_offline", False))
 
         self.known_devices: dict = data.get("known_devices", {}) or {}
+
+        # ── fingbox: blocking + unblock-link settings ──────────────────
+        b = data.get("blocking", {}) or {}
+        self.block_enabled: bool = bool(b.get("enabled", False))
+        self.block_mode: str = b.get("mode", "arp")
+        self.learning_hours: int = int(b.get("learning_hours", 24))
+        self.gateway_ip: str = b.get("gateway_ip", "")
+        self.protect_categories: list = b.get("protect_categories", ["router", "nas"])
+        self.block_unknown: bool = bool(b.get("block_unknown", True))
+
+        # Base URL used in unblock e-mail links (Tailscale MagicDNS name).
+        self.base_url: str = str(_expand(data.get("base_url", "http://localhost:8095"))).rstrip("/")
+        self.link_secret: str = str(_expand(data.get("link_secret", "")))
+        self.link_ttl_hours: int = int(data.get("link_ttl_hours", 72))
 
 
 _instance: Config | None = None

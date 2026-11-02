@@ -154,7 +154,9 @@ and
 (already included in compose file).
 .TP
 .B netwatch/
-Build from source — Home network monitor: device catalog, categories, power-on/off alarms. Port: 8095.
+Build from source — Home network guardian (fingbox-style): device catalog,
+categories, power-on/off alarms, HW/OS fingerprint, users, schedules, timeline,
+and optional blocking of non-whitelisted devices via ARP spoofing. Port: 8095.
 Requires
 .BR config.yml :
 set
@@ -163,6 +165,22 @@ set
 .B scanner.interface
 (e.g.
 .IR eth0 ).
+Blocking is off by default; enable with
+.B blocking.enabled
+and set
+.B blocking.gateway_ip .
+On first start a learning window (default 24 h) auto-authorizes every device and
+blocks nobody. Alert e-mails carry signed unblock links pointing at
+.B base_url
+(use the host's Tailscale MagicDNS name);
+.B install.sh
+auto-generates
+.B LINK_SECRET
+in
+.B .env
+to sign them. Blocks last only while the container runs; IPv6/NDP is not
+spoofed. Has
+.BR update.sh .
 .TP
 .B homarr/
 ghcr.io/homarr-labs/homarr — Homelab dashboard. Port: 7575.

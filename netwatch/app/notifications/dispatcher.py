@@ -27,8 +27,12 @@ async def dispatch(event: Event, device: Device):
 
     if cfg.smtp.get("enabled"):
         try:
-            from app.notifications.smtp_notifier import send as smtp_send
-            await smtp_send(title, body, cfg.smtp)
+            if event.event_type == "new_device":
+                from app.notifications.email_html import send_new_device_alert
+                await send_new_device_alert(device, cfg.smtp)
+            else:
+                from app.notifications.smtp_notifier import send as smtp_send
+                await smtp_send(title, body, cfg.smtp)
         except Exception as e:
             log.error("SMTP notification failed: %s", e)
 

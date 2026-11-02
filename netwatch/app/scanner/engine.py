@@ -12,6 +12,8 @@ from app.models import Device, Event
 from app.scanner.arp_sniffer import ArpEvent, start_arp_thread
 from app.scanner.nmap_sweep import DeviceInfo, sweep
 from app.scanner.vendor import classify, get_vendor
+from app.fingerprint import fingerprint
+from app.timeline import open_session, close_session
 
 log = logging.getLogger(__name__)
 
@@ -52,6 +54,7 @@ async def _process_device(info: DeviceInfo | ArpEvent, db: Session):
         vendor = await get_vendor(mac)
         hostname = getattr(info, "hostname", None)
         category = classify(vendor, hostname)
+        fp = fingerprint(vendor, hostname)
 
         device = Device(
             mac=mac,
@@ -67,6 +70,9 @@ async def _process_device(info: DeviceInfo | ArpEvent, db: Session):
             notify_online=True,
             notify_offline=False,
             known_ips=json.dumps([ip]),
+            hw_guess=fp["hw_guess"],
+            os_guess=fp["os_guess"],
+            fp_confidence=fp["fp_confidence"],
         )
 
         # Apply static config overrides
@@ -84,6 +90,7 @@ async def _process_device(info: DeviceInfo | ArpEvent, db: Session):
             notified=False,
         )
         db.add(event)
+        open_session(db, mac, "online")
         db.commit()
 
         if cfg.alarm_new_device:
@@ -114,6 +121,7 @@ async def _process_device(info: DeviceInfo | ArpEvent, db: Session):
                 notified=False,
             )
             db.add(event)
+            open_session(db, mac, "online")
             db.commit()
 
             if existing.notify_online and cfg.alarm_known_online:
@@ -231,6 +239,7 @@ async def run_offline_checker():
                             notified=False,
                         )
                         db.add(event)
+                        close_session(db, device.mac, "online")
                         db.commit()
 
                         if device.notify_offline and cfg.alarm_known_offline:

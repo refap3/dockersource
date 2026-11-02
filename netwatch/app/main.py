@@ -24,6 +24,7 @@ async def lifespan(app: FastAPI):
     log.info("netwatch starting — network=%s interface=%s", cfg.network, cfg.interface)
 
     from app.scanner.engine import run_sweep_loop, run_offline_checker, run_arp_sniffer, run_vendor_backfill
+    from app.scheduler import run_policy_loop
 
     await run_vendor_backfill()
 
@@ -31,6 +32,7 @@ async def lifespan(app: FastAPI):
         asyncio.create_task(run_sweep_loop(), name="sweep"),
         asyncio.create_task(run_offline_checker(), name="offline_checker"),
         asyncio.create_task(run_arp_sniffer(), name="arp_sniffer"),
+        asyncio.create_task(run_policy_loop(), name="policy"),
     ]
     try:
         yield
