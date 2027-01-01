@@ -226,6 +226,19 @@ Docker host needs internet access during build. Guide at
 compares the upstream index.html (SHA-256) with the copy inside the running
 container and rebuilds only if the game changed.
 .TP
+.B drs-downloader/
+Build from source \(em Ö1 show downloader with live recording. Port: 8020. The
+program is cloned from the branch downloader of
+.I https://github.com/refap3/drsrepo
+at build time.
+.B install.sh
+asks for the recordings folder and the addresses that may open the page (no
+login),
+.B update.sh
+rebuilds only if the program changed, and
+.B remove.sh
+removes container and image but keeps the recordings.
+.TP
 .B flashforge/
 Build from source — API + GUI to monitor a FlashForge Adventurer 5M (Pro)
 3D printer, from
@@ -359,15 +372,16 @@ cd ~/dockersource && git pull
 .br
 cd <service-name>
 .br
-docker compose up -d --build          # build-from-source (netwatch, sudokusolver, marcujump; flashforge: re-run install.sh)
+docker compose up -d --build          # build-from-source (netwatch, sudokusolver, marcujump; flashforge: re-run install.sh; drs-downloader: update.sh)
 .br
 docker compose pull && docker compose up -d   # image-based (all others)
 .RE
 .PP
 .BR netwatch ,
 .BR sudokusolver ,
+.BR marcujump ,
 and
-.B marcujump
+.B drs-downloader
 also have
 .B update.sh
 that handles this in one step.

@@ -1,0 +1,30 @@
+services:
+  drs-downloader:
+    build: .
+    image: drs-downloader:latest
+    container_name: drs-downloader
+    restart: unless-stopped
+    user: "${PUID:-1000}:${PGID:-1000}"   # owner of the saved files
+    # The program stops cleanly on SIGINT (Ctrl+C), not on Docker's SIGTERM
+    stop_signal: SIGINT
+    stop_grace_period: 30s
+    ports:
+      # Same port inside and outside: the page only answers to the address it knows.
+      # IPv4 only: Docker would show IPv6 visitors to the access list as a local address.
+      - "0.0.0.0:${DRS_PORT:-8020}:${DRS_PORT:-8020}"
+    environment:
+      - TZ=Europe/Vienna
+      - DRS_PORT=${DRS_PORT:-8020}
+      - DRS_ALLOW=${DRS_ALLOW:-}
+    volumes:
+      - type: bind
+        source: ${DRS_FOLDER:?run install.sh first}
+        target: /recordings
+        bind:
+          create_host_path: false   # a missing disk must not turn into an empty folder
+    healthcheck:
+      test: ["CMD", "python", "/app/busy.py", "--healthy"]
+      interval: 30s
+      timeout: 15s
+      retries: 3
+      start_period: 20s
