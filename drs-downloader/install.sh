@@ -4,9 +4,10 @@
 # From repo root:   bash drs-downloader/install.sh
 # From service dir: bash install.sh
 #
-# Asks for the recordings folder and for who may open the page, and keeps the
-# answers in .env. Run it again to change them. Non-interactive installs can set
-# DRS_FOLDER, DRS_ALLOW and DRS_PORT instead.
+# Asks for the recordings folder, for who may open the page and for a Windows
+# share to copy to, and keeps the answers in .env (the login in share/login). Run it again to change them. Non-interactive installs can set
+# DRS_FOLDER, DRS_ALLOW, DRS_PORT and DRS_SHARE instead. A login for the share is
+# then taken from DRS_SHARE_USER, DRS_SHARE_PASSWORD and DRS_SHARE_DOMAIN.
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -67,6 +68,37 @@ if [[ "$(uname)" == "Darwin" ]]; then
     echo "      everyone in the network who reaches this Mac's port can open the page."
 fi
 
+# ── Configuration: Windows share ───────────────────────────────────────────────
+# Default: DRS_SHARE env var > existing .env value > no share
+SHARE="${DRS_SHARE-$(saved_setting DRS_SHARE)}"
+SHARE_USER="${DRS_SHARE_USER:-}"; SHARE_PASSWORD="${DRS_SHARE_PASSWORD:-}"; SHARE_DOMAIN="${DRS_SHARE_DOMAIN:-}"
+if [[ -t 0 ]]; then
+    echo ""
+    echo "Finished MP3s can also be copied to a Windows share, like //192.168.1.5/DRSdownloads (- for none)."
+    read -r -p "Windows share [${SHARE:--}]: " answer
+    SHARE="${answer:-$SHARE}"
+fi
+[[ "$SHARE" == "-" ]] && SHARE=""
+SHARE="${SHARE//\\//}"
+if [[ -n "$SHARE" ]]; then
+    if [[ ! "$SHARE" =~ ^//[A-Za-z0-9._-]+(/[A-Za-z0-9._\ -]+)+/?$ ]]; then
+        echo "ERROR: '$SHARE' is not a share like //192.168.1.5/DRSdownloads." >&2
+        exit 1
+    fi
+    if [[ -t 0 && -z "$SHARE_USER" ]]; then
+        KEEP=""; [[ -f share/login ]] && KEEP=" [keep the saved login]"
+        read -r -p "User name for the share$KEEP: " SHARE_USER
+        if [[ -n "$SHARE_USER" ]]; then
+            read -r -p "Windows domain: " SHARE_DOMAIN
+            read -r -s -p "Password (not shown): " SHARE_PASSWORD; echo
+        fi
+    fi
+    if [[ -z "$SHARE_USER" && ! -f share/login ]]; then
+        echo "ERROR: the share needs a user name and password." >&2
+        exit 1
+    fi
+fi
+
 PORT="${DRS_PORT:-$(saved_setting DRS_PORT)}"
 PORT="${PORT:-8020}"
 
@@ -93,15 +125,29 @@ DRS_FOLDER="$FOLDER" docker compose build --build-arg DRS_SHA="${SHA:-$(date +%s
 
 # ── Start ──────────────────────────────────────────────────────────────────────
 docker run --rm -e DRS_ALLOW="$ALLOW" drs-downloader:latest python /app/entrypoint.py --check || exit 1
+if [[ -n "$SHARE" ]]; then
+    if [[ -n "$SHARE_USER" ]]; then
+        (umask 077; printf 'username=%s\npassword=%s\ndomain=%s\n' "$SHARE_USER" "$SHARE_PASSWORD" "$SHARE_DOMAIN" > share/login.new)
+        mv -f share/login.new share/login
+        [[ "$(id -u)" == "$OWNER" ]] || chown "$OWNER:$GROUP" share/login
+    fi
+    echo "Trying to write to $SHARE ..."
+    if ! docker run --rm --user "$OWNER:$GROUP" -v "$SCRIPT_DIR/share:/share:ro" -e DRS_SHARE="$SHARE" -e DRS_SHARE_LOGIN=/share/login \
+            drs-downloader:latest python /app/drs_downloader.py --check-share; then
+        echo "WARNING: the share does not work yet (see above). Shows are saved here and copied once it does." >&2
+        echo "         To change the address or the login, run install.sh again." >&2
+    fi
+fi
 may_stop || exit 1
 {
     echo "DRS_FOLDER=$FOLDER"
     echo "DRS_ALLOW=$ALLOW"
     echo "DRS_PORT=$PORT"
+    echo "DRS_SHARE=$SHARE"
     echo "PUID=$OWNER"
     echo "PGID=$GROUP"
 } > .env
-unset DRS_FOLDER DRS_ALLOW DRS_PORT PUID PGID   # from here on, .env counts
+unset DRS_FOLDER DRS_ALLOW DRS_PORT DRS_SHARE PUID PGID   # from here on, .env counts
 echo "Starting drs-downloader ..."
 type dcud &>/dev/null 2>&1 || dcud() { docker compose up -d; }
 dcud
@@ -111,5 +157,6 @@ IP="$(hostname -I 2>/dev/null | awk '{print $1}' || true)"
 echo ""
 echo "Done. Page: http://${IP:-localhost}:$PORT"
 echo "Recordings: $FOLDER"
+[[ -z "$SHARE" ]] || echo "Copied to:  $SHARE"
 echo "Update:     bash $SCRIPT_DIR/update.sh"
 echo "Remove:     bash $SCRIPT_DIR/remove.sh"

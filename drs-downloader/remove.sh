@@ -25,6 +25,6 @@ echo ""
 echo "Done. Container and image are gone."
 if [[ -n "$FOLDER" ]]; then
     echo "Kept: your recordings and followed shows in $FOLDER"
-    echo "      the settings in $SCRIPT_DIR/.env"
+    echo "      the settings in $SCRIPT_DIR/.env and the login for the share in $SCRIPT_DIR/share"
     echo "Delete those by hand if you don't need them any more."
 fi

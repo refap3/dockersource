@@ -1,5 +1,6 @@
 # drs-downloader — shared by install.sh, update.sh and remove.sh (not run directly)
 CONTAINER="drs-downloader"
+mkdir -p share      # mounted into the container; Docker would create it as root
 REPO_URL="https://github.com/refap3/drsrepo.git"
 BRANCH="downloader"
 
