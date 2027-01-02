@@ -16,12 +16,15 @@ services:
       - TZ=Europe/Vienna
       - DRS_PORT=${DRS_PORT:-8020}
       - DRS_ALLOW=${DRS_ALLOW:-}
+      - DRS_SHARE=${DRS_SHARE:-}      # empty: nothing is copied to a Windows share
+      - DRS_SHARE_LOGIN=/share/login
     volumes:
       - type: bind
         source: ${DRS_FOLDER:?run install.sh first}
         target: /recordings
         bind:
           create_host_path: false   # a missing disk must not turn into an empty folder
+      - ./share:/share:ro             # user name and password for the Windows share
     healthcheck:
       test: ["CMD", "python", "/app/busy.py", "--healthy"]
       interval: 30s

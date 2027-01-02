@@ -11,6 +11,8 @@ RUN echo "wanted: ${DRS_SHA}" \
 
 FROM python:3.13-slim
 ENV PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1
+# Copies finished files to a Windows share (optional, see README)
+RUN apt-get update && apt-get install -y --no-install-recommends smbclient && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
 # No .git folder here: the program updates itself only in a clone. In the
 # container, update.sh does that.
